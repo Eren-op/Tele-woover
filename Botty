@@ -1,0 +1,45 @@
+from telegram import Update, InputFile
+from telegram.ext import ApplicationBuilder, CommandHandler, MessageHandler, filters, ContextTypes
+import pickle
+
+# In-memory storage for user stacks
+user_stacks = {}
+
+async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    await update.message.reply_text(
+        "Welcome! Use /push <stackname> to add files, /pop <stackname> to get the last file."
+    )
+
+async def push(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    user_id = update.message.from_user.id
+    args = context.args
+    if not args or not update.message.document:
+        await update.message.reply_text("Usage: Send a file with /push <stackname>")
+        return
+    stackname = args
+    file_id = update.message.document.file_id
+    if user_id not in user_stacks:
+        user_stacks[user_id] = {}
+    if stackname not in user_stacks[user_id]:
+        user_stacks[user_id][stackname] = []
+    user_stacks[user_id][stackname].append(file_id)
+    await update.message.reply_text("File pushed to stack: {}".format(stackname))
+
+async def pop(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    user_id = update.message.from_user.id
+    args = context.args
+    if not args:
+        await update.message.reply_text("Usage: /pop <stackname>")
+        return
+    stackname = args
+    try:
+        file_id = user_stacks[user_id][stackname].pop()
+        await update.message.reply_document(file_id)
+    except (KeyError, IndexError):
+        await update.message.reply_text("No files in this stack.")
+
+app = ApplicationBuilder().token("7357551635:AAEELXFOX2oolohlBS_UWzRv0UVnv-qfCLM").build()
+app.add_handler(CommandHandler("start", start))
+app.add_handler(CommandHandler("push", push))
+app.add_handler(CommandHandler("pop", pop))
+app.run_polling()
